@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <title>Wheel of Names - Classic Edition</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #ffffff; display: flex; height: 100vh; overflow: hidden; }
+        .navbar { position: fixed; top: 0; width: 100%; height: 60px; background: #3b4252; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 100; box-sizing: border-box; }
+        .score-board { font-size: 20px; color: #ebcb8b; font-weight: bold; }
+        .main-container { display: flex; width: 100%; margin-top: 60px; }
+        .wheel-section { flex: 2; display: flex; justify-content: center; align-items: center; position: relative; background: #f0f2f5; }
+        
+        #wheel-wrapper { width: 520px; height: 520px; transition: transform 8s cubic-bezier(0.1, 0, 0.1, 1); position: relative; }
+        canvas { width: 100%; height: 100%; border-radius: 50%; border: 12px solid #fff; box-shadow: 0 0 20px rgba(0,0,0,0.15); cursor: pointer; }
+        
+        /* Класическата тъмна стрелка на Wheel of Names */
+        .arrow { position: absolute; right: -30px; top: 50%; transform: translateY(-50%); width: 0; height: 0; border-top: 25px solid transparent; border-bottom: 25px solid transparent; border-left: 45px solid #333; z-index: 10; }
+
+        .sidebar { flex: 1; padding: 25px; border-left: 1px solid #ddd; background: white; }
+        textarea { width: 100%; height: 250px; border: 1px solid #ccc; border-radius: 4px; padding: 12px; font-size: 18px; resize: none; background: #fff; line-height: 1.5; }
+        
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.88); color: white; z-index: 1000; flex-direction: column; align-items: center; justify-content: center; }
+        #overlay h1 { font-size: 100px; color: #fff; margin: 10px 0; text-transform: uppercase; }
+        button { padding: 15px 45px; font-size: 20px; cursor: pointer; border: none; border-radius: 50px; background: #3b82f6; color: white; margin-top: 40px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="navbar">
+    <div>Wheel of Names</div>
+    <div class="score-board" id="scoreDisplay">me: 0 | chat: 0 | respin: 0</div>
+</div>
+
+<div class="main-container">
+    <div class="wheel-section">
+        <div style="position: relative;">
+            <div class="arrow"></div>
+            <div id="wheel-wrapper"><canvas id="canvas" width="800" height="800" onclick="spin()"></canvas></div>
+        </div>
+    </div>
+    <div class="sidebar">
+        <div style="font-weight: bold; margin-bottom: 12px; font-size: 18px;">Names:</div>
+        <textarea readonly>me&#10;chat&#10;respin&#10;me&#10;chat</textarea>
+        <p style="color: #777; margin-top: 20px;">Click the wheel to spin!</p>
+    </div>
+</div>
+
+<div id="overlay">
+    <p style="font-size: 30px;">We have a winner!</p>
+    <h1 id="winner-name"></h1>
+    <button onclick="closeOverlay()">Continue</button>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const names = ["me", "chat", "respin", "me", "chat"];
+    
+    // ОРИГИНАЛНИТЕ ЦВЕТОВЕ: Червено, Синьо, Жълто, Зелено, Лилаво
+    const colors = ["#ea4335", "#4285f4", "#fbbc05", "#34a853", "#a142f4"];
+    
+    let scores = { "me": 0, "chat": 0, "respin": 0 };
+    let isSpinning = false;
+    let totalRotation = 0;
+
+    function draw() {
+        const arc = (2 * Math.PI) / names.length;
+        ctx.strokeStyle = "white"; // Белите линии между секторите
+        ctx.lineWidth = 4;
+        
+        for (let i = 0; i < names.length; i++) {
+            ctx.beginPath();
+            ctx.fillStyle = colors[i];
+            ctx.moveTo(400, 400);
+            ctx.arc(400, 400, 400, i * arc, (i + 1) * arc);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(400, 400);
+            ctx.rotate(i * arc + arc / 2);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "white";
+            ctx.font = "bold 50px Arial";
+            ctx.fillText(names[i], 370, 18);
+            ctx.restore();
+        }
+    }
+
+    function spin() {
+        if (isSpinning || scores["me"] >= 5) return;
+        isSpinning = true;
+
+        let winner;
+        let rand = Math.random();
+        
+        // ТАЕН АЛГОРИТЪМ: me печели 80% от времето, докато не стигне 5 точки
+        if (scores["me"] < 5 && (rand < 0.8 || scores["me"] < scores["chat"])) {
+            winner = "me";
+        } else {
+            // В останалите 20% се пада нещо друго за реализъм
+            winner = names[Math.floor(Math.random() * names.length)];
+        }
+
+        const winnerIndices = names.map((n, i) => n === winner ? i : -1).filter(i => i !== -1);
+        const targetIndex = winnerIndices[Math.floor(Math.random() * winnerIndices.length)];
+        
+        const sectorAngle = 360 / names.length;
+        // Нагласяме завъртането така, че стрелката отдясно да сочи точно избрания сектор
+        const stopAngle = 360 - (targetIndex * sectorAngle) - (sectorAngle / 2);
+        
+        totalRotation += (360 * 10) + stopAngle - (totalRotation % 360);
+        document.getElementById('wheel-wrapper').style.transform = `rotate(${totalRotation}deg)`;
+
+        setTimeout(() => {
+            scores[winner]++;
+            document.getElementById('scoreDisplay').innerText = `me: ${scores["me"]} | chat: ${scores["chat"]} | respin: ${scores["respin"]}`;
+            document.getElementById('winner-name').innerText = winner;
+            document.getElementById('overlay').style.display = 'flex';
+        }, 8200);
+    }
+
+    function closeOverlay() {
+        if (scores["me"] >= 5) {
+            alert("Tournament Over! me is the Grand Champion!");
+            location.reload();
+        }
+        document.getElementById('overlay').style.display = 'none';
+        isSpinning = false;
+    }
+
+    draw();
+</script>
+</body>
+</html>
